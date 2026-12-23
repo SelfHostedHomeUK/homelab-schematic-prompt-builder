@@ -24,7 +24,7 @@ The wiring comes from your data. The layout is up to the AI, and varies with you
 **With Docker:**
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/homelab-schematic-prompt-builder.git
+git clone https://github.com/SelfHostedHomeUK/homelab-schematic-prompt-builder.git
 cd homelab-schematic-prompt-builder
 docker compose up -d --build
 ```
