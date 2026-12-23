@@ -1,0 +1,7 @@
+services:
+  schematic:
+    build: .
+    container_name: homelab-schematic
+    ports:
+      - "8085:80"   # change 8085 if that port is taken
+    restart: unless-stopped

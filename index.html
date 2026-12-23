@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Blocks all outside requests, so nothing you type can be sent anywhere -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Homelab Schematic Prompt Builder</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 9v7M7 23v-7h18v7' fill='none' stroke='%2338bdf8' stroke-width='3'/%3E%3Cpath d='M11 3h10v7H11zM2 22h10v7H2zM20 22h10v7H20z' fill='%23cf2f6a'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0f172a;--panel:#111c33;--field:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#a3b1c6;--acc:#38bdf8;--btn:#cf2f6a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0a1020;color:var(--txt);font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+#app{max-width:960px;margin:0 auto;padding:28px 20px 40px}
+h1{margin:0 0 10px;font-size:30px;line-height:1.2}
+h2{margin:0 0 10px;font-size:22px;line-height:1.25;color:var(--acc)}
+p.m{margin:0 0 14px;color:var(--mut)}
+a{color:var(--acc)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;margin-bottom:16px}
+.bar{margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin-bottom:12px;align-items:end}
+label{display:block;font-size:15px;color:var(--mut);margin-bottom:4px}
+input[type=text],select{width:100%;height:48px;background:var(--field);border:1px solid var(--line);color:#fff;padding:10px 12px;border-radius:5px;font:inherit}
+button{background:var(--btn);color:#fff;border:1px solid transparent;padding:9px 16px;border-radius:5px;cursor:pointer;font:inherit;font-weight:600;margin:0 6px 8px 0}
+button:hover{filter:brightness(1.12)}
+button.ghost{background:transparent;border-color:var(--line);color:var(--txt)}
+button.small{padding:5px 11px;font-size:15px;margin:0 0 0 6px;background:var(--field);border-color:var(--line)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+ul{list-style:none;margin:8px 0 0;padding:0}
+li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid var(--field);overflow-wrap:anywhere}
+li>span:last-child{flex-shrink:0}
+li>button{flex-shrink:0}
+.t{color:var(--mut);font-size:15px}
+ol{margin:0;padding-left:26px}
+ol li{display:list-item;border:0;padding:3px 0}
+.svc{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:10px}
+.svc label,.check{display:flex;align-items:center;gap:7px;color:var(--txt);font-size:16px;margin:0}
+.check{margin-bottom:6px}
+input[type=checkbox]{width:18px;height:18px;flex-shrink:0;accent-color:var(--btn)}
+.warn{background:#2a1a05;border:1px solid #7c4a0a;color:#fdba74;border-radius:8px;padding:12px 18px;margin-bottom:16px}
+.warn li{display:list-item;list-style:disc;border:0;padding:2px 0;margin-left:18px}
+pre{background:#020617;border:1px solid var(--field);border-radius:6px;padding:13px;white-space:pre-wrap;overflow-wrap:anywhere;font:14.5px/1.5 ui-monospace,Menlo,Consolas,monospace;max-height:340px;overflow:auto;color:#a5f3fc;margin:6px 0 10px}
+details{margin:8px 0}
+summary{cursor:pointer;color:var(--acc);font-weight:600;padding:5px 0}
+footer{color:var(--mut);font-size:15px;margin-top:24px}
+</style>
+</head>
+<body>
+<div id="app">
+<h1>Homelab Schematic Prompt Builder</h1>
+<p class="m">Describe your network, then copy the prompt into any AI chat to produce an SVG diagram. It asks for the connections, not just the devices, because that's where AI diagrams usually go wrong.</p>
+<div class="card">
+  <h2>How to use this tool</h2>
+  <ol>
+    <li><b>Create the prompt.</b> Add your devices and connections below. The tool builds the prompt and a wiring checklist.</li>
+    <li><b>Submit it.</b> Paste the prompt into the AI of your choice.</li>
+    <li><b>Check and adjust.</b> Look at the diagram and compare it with the wiring checklist. If a box or label needs moving, tell the AI in a follow-up message, for example "move the Pi left of the router".</li>
+  </ol>
+  <p class="m" style="margin:10px 0 0">The wiring comes from your data, so it should be right. The layout is up to the AI and will vary with your network and which AI you use. There is no guarantee.</p>
+  <p class="m" style="margin:10px 0 0">Everything stays in this browser. Your network is remembered here between visits; save it to a file to keep a copy or move it to another device.</p>
+</div>
+<div class="bar">
+  <button type="button" data-a="example">Load example</button>
+  <button type="button" data-a="clear" class="ghost">Clear all</button>
+  <button type="button" data-a="save-file" class="ghost">Save to file</button>
+  <button type="button" data-a="load-file" class="ghost">Load from file</button>
+  <input type="file" data-file accept=".json,application/json" hidden>
+  <div class="t" data-msg role="status"></div>
+</div>
+
+<div class="card">
+  <h2>Diagram settings</h2>
+  <div class="grid">
+    <div><label>Title</label><input type="text" data-s="title" placeholder="My Homelab"></div>
+    <div><label>Subnet (optional)</label><input type="text" data-s="subnet" placeholder="192.168.1.0/24"></div>
+    <div><label>Style</label>
+      <select data-s="style">
+        <option value="neon">Neon dark, isometric</option>
+        <option value="flat">Flat dark</option>
+        <option value="light">Light, flat</option>
+        <option value="mono">Black and white line art</option>
+      </select></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>1. Devices</h2>
+  <div class="grid">
+    <div><label>Name</label><input type="text" data-f="name" placeholder="e.g. Raspberry Pi"></div>
+    <div><label>Type</label><select data-f="type"></select></div>
+    <div data-for="net"><label>IP address (or "dhcp")</label><input type="text" data-f="ip" placeholder="192.168.1.100"></div>
+  </div>
+  <div class="grid">
+    <div data-for="vm"><label>Runs on</label><select data-f="host"></select></div>
+    <div data-for="os"><label>Operating system (optional)</label><input type="text" data-f="os" placeholder="Ubuntu Server"></div>
+    <div data-for="svcnet"><label>Does it provide DHCP?</label>
+      <select data-f="dhcp"><option value="">Don't know</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+    <div data-for="svcnet" data-dhcprange hidden><label>DHCP range (optional)</label><input type="text" data-f="dhcprange" placeholder="192.168.1.100-150"></div>
+    <div data-for="svcnet"><label>Does it provide DNS?</label>
+      <select data-f="dns"><option value="">Don't know</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+    <div data-for="disk"><label>Attached to</label><select data-f="attach"></select></div>
+    <div data-for="disk"><label>Size</label><input type="text" data-f="size" placeholder="e.g. 4TB"></div>
+    <div data-for="disk"><label>Connection</label>
+      <select data-f="conn"><option>USB 3</option><option>USB 2</option><option>USB-C</option><option>eSATA</option><option>Thunderbolt</option><option>Internal</option></select></div>
+    <div data-for="disk"><label>What it holds (optional)</label><input type="text" data-f="role" placeholder="e.g. media, backups"></div>
+    <div data-for="client"><label>Group (optional)</label><input type="text" data-f="group" placeholder="e.g. Main WiFi"></div>
+  </div>
+  <div data-for="os">
+    <label>Services running on it</label>
+    <div class="svc" data-svclist></div>
+    <div class="grid"><div><label>Other services (comma separated)</label><input type="text" data-f="svcother" placeholder="e.g. Vaultwarden, Uptime Kuma"></div></div>
+  </div>
+  <div class="grid"><div><label>Short note shown on the diagram (optional)</label><input type="text" data-f="details" placeholder="e.g. Pi-hole DNS and DHCP"></div></div>
+  <button type="button" data-a="save-device">Add device</button>
+  <button type="button" data-a="cancel-edit" class="ghost" hidden>Cancel edit</button>
+  <ul data-list="devices"></ul>
+</div>
+
+<div class="card">
+  <h2>2. Connections</h2>
+  <p class="m">What connects to what, and how. Add the device first, then the link.</p>
+  <div class="grid">
+    <div><label>From</label><select data-c="from"></select></div>
+    <div><label>How</label>
+      <select data-c="via">
+        <option value="lan">Wired (LAN cable)</option>
+        <option value="wifi">WiFi</option>
+        <option value="gateway">Uses as its default gateway</option>
+        <option value="tunnel">Encrypted tunnel / VPN</option>
+      </select></div>
+    <div><label>To</label><select data-c="to"></select></div>
+    <div data-tunnelkind hidden><label>Tunnel type</label>
+      <select data-c="kind"><option value="cloudflare">Cloudflare Tunnel</option><option value="wireguard">WireGuard</option><option value="tailscale">Tailscale</option><option value="openvpn">OpenVPN</option><option value="other">Other</option></select></div>
+    <div data-speed><label>Link speed (optional)</label>
+      <select data-c="speed"><option value="">Not set</option><option>100 Mb/s</option><option>1 Gb/s</option><option>2.5 Gb/s</option><option>5 Gb/s</option><option>10 Gb/s</option><option>25 Gb/s or more</option></select></div>
+    <div><label>Label (optional)</label><input type="text" data-c="label" placeholder="e.g. NFS: movies"></div>
+  </div>
+  <button type="button" data-a="add-link">Add connection</button>
+  <ul data-list="links"></ul>
+</div>
+
+<div class="card">
+  <h2>3. Network shares</h2>
+  <p class="m">NFS or SMB shares: what is shared, from where, and which devices mount it.</p>
+  <div class="grid">
+    <div><label>Share name</label><input type="text" data-sh="name" placeholder="e.g. Movies"></div>
+    <div><label>Protocol</label>
+      <select data-sh="proto"><option>NFS</option><option>SMB</option><option>AFP</option><option>WebDAV</option><option>Other</option></select></div>
+    <div><label>Shared from</label><select data-sh="host"></select></div>
+    <div><label>Stored on (optional)</label><select data-sh="source"></select></div>
+    <div><label>Folder path (optional)</label><input type="text" data-sh="path" placeholder="e.g. /mnt/media/movies"></div>
+  </div>
+  <label>Mounted by</label>
+  <div class="svc" data-shmount></div>
+  <button type="button" data-a="add-share">Add share</button>
+  <ul data-list="shares"></ul>
+</div>
+
+<div class="warn" data-warn hidden></div>
+
+<div class="card">
+  <h2>4. Your prompt</h2>
+  <p class="m">Paste this into any AI chat. It tells the AI to write SVG code from your connections, not paint a picture.</p>
+  <label class="check"><input type="checkbox" data-hide> Hide my details</label>
+  <p class="t" style="margin:0 0 10px">Swaps names and IP addresses for stand-ins, and leaves out notes, labels, folder paths, DHCP ranges and the subnet. Device types, disk sizes, operating systems and services stay in, so check those before you share.</p>
+  <pre data-out="prompt">Add devices and connections above to build the prompt.</pre>
+  <button type="button" data-copy="prompt">Copy prompt</button>
+  <details data-keybox hidden>
+    <summary>Who is who (do not share this one)</summary>
+    <pre data-out="key"></pre>
+  </details>
+  <details>
+    <summary>Wiring checklist (check the AI's answer against this)</summary>
+    <pre data-out="checklist"></pre>
+    <button type="button" data-copy="checklist">Copy checklist</button>
+  </details>
+  <details>
+    <summary>Your network as YAML</summary>
+    <pre data-out="yaml"></pre>
+    <button type="button" data-copy="yaml">Copy YAML</button>
+  </details>
+</div>
+
+<footer>From <a href="https://selfhostedhome.co.uk">Self Hosted Home UK</a>. Free to use and change under the MIT licence.</footer>
+
+<script>
+(function(){
+/*LOGIC*/
+var TYPES={router:'Router',switch:'Switch',extender:'WiFi extender / access point',firewall:'Firewall',server:'Server / mini PC',pi:'Raspberry Pi / SBC',nas:'NAS',vm:'Virtual machine',desktop:'Desktop PC',laptop:'Laptop',phone:'Phone',tablet:'Tablet',tv:'Smart TV',streamer:'Streaming box / soundbar',console:'Games console',printer:'Printer',ups:'UPS',disk:'USB / external disk','vpn-exit':'VPN provider exit',internet:'Internet / ISP'};
+var HOSTS=['server','pi','nas'], NETSVC=['router','extender','firewall','server','pi','nas'];
+var CLIENTS=['desktop','laptop','phone','tablet','tv','streamer','console','printer'], NOIP=['internet','vpn-exit','disk'], ATTACH=['server','pi','nas','desktop','laptop','router'], SHHOST=['server','pi','nas','router','desktop','laptop'];
+var SERVICES=[['pihole','Pi-hole'],['plex','Plex'],['jellyfin','Jellyfin'],['qbittorrent','qBittorrent'],['docker','Docker'],['ghost','Ghost'],['grafana','Grafana'],['cloudflared','cloudflared'],['wireguard','WireGuard'],['tailscale','Tailscale'],['immich','Immich'],['homeassistant','Home Assistant'],['nextcloud','Nextcloud']];
+var VIAS={lan:'wired',wifi:'WiFi',gateway:'default gateway',tunnel:'encrypted tunnel'};
+var SPEEDS={'100 Mb/s':2,'1 Gb/s':4,'2.5 Gb/s':6,'5 Gb/s':8,'10 Gb/s':10,'25 Gb/s or more':12}; /* line width in px */
+var STYLES={
+ neon:'Dark navy background (#05080f) with a faint grid. Devices drawn as simple isometric 3D blocks. Glowing cyan (#38bdf8) lines for normal links, glowing orange (#fb923c) tubes with a padlock for encrypted tunnels, soft glow filters, bold sans-serif labels with a dark outline so they stay readable over lines.',
+ flat:'Dark background (#0b0f19). Flat rounded-rectangle device cards with a simple icon, cyan lines for normal links, orange for encrypted tunnels, crisp high-contrast labels.',
+ light:'White background. Flat device cards with simple icons, dark blue lines for normal links, orange for encrypted tunnels, clear dark labels.',
+ mono:'Black and white line drawing on a white background, suitable for printing. Dashed lines where noted, no colour, clear labels.'};
+
+function slug(s){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'device';}
+function dev(st,uid){return st.devices.filter(function(d){return d.uid===uid;})[0];}
+function nm(d){return d.name+((d.ip&&d.ip!=='dhcp')?' ('+d.ip+')':'');}
+function yids(st){var seen={},map={};st.devices.forEach(function(d){var b=slug(d.name),i=b,n=2;while(seen[i]){i=b+'-'+(n++);}seen[i]=1;map[d.uid]=i;});return map;}
+function svcNames(d){var out=(d.services||[]).map(function(k){var f=SERVICES.filter(function(s){return s[0]===k;})[0];return f?f[1]:k;});return out.concat(d.svcother?d.svcother.split(',').map(function(x){return x.trim();}).filter(Boolean):[]);}
+
+function warnings(st){
+ var w=[],linked={};
+ if(!st.devices.length) return w;
+ st.links.forEach(function(l){linked[l.from]=1;linked[l.to]=1;});
+ if(!st.devices.some(function(d){return d.type==='router';})) w.push('No router added. Most diagrams hang off one.');
+ st.devices.forEach(function(d){
+  if(d.type==='vm'){ if(!d.host) w.push(d.name+' is a VM but has no host chosen.'); }
+  else if(d.type==='disk'){ if(!d.attach||!dev(st,d.attach)) w.push(d.name+' is a disk but has no device chosen to attach to.'); }
+  else if(!linked[d.uid]) w.push(d.name+' is not connected to anything yet.');
+  if(d.dhcp==='yes'&&!d.dhcprange) {/* range is optional */}
+ });
+ var names={};st.devices.forEach(function(d){var k='$'+d.name.toLowerCase();names[k]=(names[k]||0)+1;if(names[k]===2)w.push('More than one device is called '+d.name+'. Give each its own name so the AI can tell them apart.');});
+ var ips={};st.devices.forEach(function(d){if(d.ip&&d.ip!=='dhcp'){(ips[d.ip]=ips[d.ip]||[]).push(d.name);}});
+ Object.keys(ips).forEach(function(ip){if(ips[ip].length>1)w.push('Two devices share the IP '+ip+': '+ips[ip].join(', ')+'.');});
+ (st.shares||[]).forEach(function(h){if(!dev(st,h.host)) w.push('Share '+h.name+' has no host.'); else if(!(h.mounts||[]).length) w.push('Share '+h.name+' is not mounted by any device.');});
+ if(st.devices.filter(function(d){return d.dhcp==='yes';}).length>1) w.push('More than one device provides DHCP. That is fine if deliberate, and worth showing on the diagram.');
+ return w;
+}
+
+function checklist(st){
+ var out=[],n=st.devices.length;
+ if(!n) return out;
+ out.push('The diagram contains exactly '+n+' device'+(n===1?'':'s')+' and no others: '+st.devices.map(function(d){return d.name;}).join(', ')+'.');
+ st.devices.forEach(function(d){
+  if(d.type==='vm'&&d.host&&dev(st,d.host)) out.push(d.name+' is a virtual machine running on '+dev(st,d.host).name+', drawn sitting on its host.');
+  if(d.type==='disk'&&d.attach&&dev(st,d.attach)) out.push(d.name+' is '+(d.size?'a '+d.size+' ':'a ')+(d.conn||'USB 3')+' disk'+(d.role?' ('+d.role+')':'')+' attached directly to '+dev(st,d.attach).name+', drawn next to it with a short line (not on the network).');
+  if(d.dhcp==='yes') out.push(d.name+' provides DHCP'+(d.dhcprange?' ('+d.dhcprange+')':'')+'.');
+  if(d.dns==='yes') out.push(d.name+' provides DNS.');
+ });
+ st.links.forEach(function(l){
+  var a=dev(st,l.from),b=dev(st,l.to); if(!a||!b) return;
+  var lab=l.label?' - '+l.label:'';
+  var t={lan:nm(a)+' is connected by cable to '+nm(b)+(l.speed?' at '+l.speed:''),
+   wifi:nm(a)+' connects to '+nm(b)+' over WiFi'+(b.type==='router'?' (show a WiFi symbol on '+a.name+', no line)':' (show a WiFi symbol on '+a.name+' and write "WiFi via '+b.name+'" under its name, no line)'),
+   gateway:nm(a)+' uses '+nm(b)+' as its default gateway (draw a dashed arrow from '+a.name+' with the arrowhead on '+b.name+')',
+   tunnel:nm(a)+' has an encrypted '+(l.kind||'other')+' tunnel to '+nm(b)}[l.via];
+  out.push(t+lab+'.');
+ });
+ (st.shares||[]).forEach(function(h){var H=dev(st,h.host);if(!H)return;var src=h.source&&dev(st,h.source);
+  var m=(h.mounts||[]).map(function(u){return dev(st,u);}).filter(Boolean).map(function(d){return d.name;});
+  out.push(h.proto+' share "'+h.name+'" is served by '+H.name+(src?' from the disk '+src.name:'')+(h.path?' (path '+h.path+')':'')+(m.length?' and mounted by '+m.join(', '):' (not mounted by anything yet)')+'. Draw one dashed line from '+H.name+' to each mounting device, labelled "'+h.proto+': '+h.name+(src?' ('+src.name+')':'')+'".');});
+ return out;
+}
+
+function q(s){return JSON.stringify(String(s));}
+function ql(a){return '['+a.map(q).join(', ')+']';}
+function toYaml(st){
+ var ids=yids(st),L=[];
+ L.push('# '+(st.settings.title||'Homelab')+' - generated by the Homelab Schematic Prompt Builder');
+ if(st.settings.subnet) L.push('network:','  subnet: '+q(st.settings.subnet));
+ var dnsd=st.devices.filter(function(d){return d.dns==='yes';}), dhcpd=st.devices.filter(function(d){return d.dhcp==='yes';});
+ if(dnsd.length||dhcpd.length){ if(!st.settings.subnet) L.push('network:');
+  if(dnsd.length) L.push('  dns: '+ql(dnsd.map(function(d){return ids[d.uid];})));
+  if(dhcpd.length){L.push('  dhcp:');dhcpd.forEach(function(d){L.push('    - {server: '+q(ids[d.uid])+(d.dhcprange?', range: '+q(d.dhcprange):'')+'}');});}
+ }
+ L.push('devices:');
+ st.devices.forEach(function(d){
+  L.push('  - id: '+q(ids[d.uid]),'    name: '+q(d.name),'    type: '+q(d.type));
+  if(d.ip) L.push('    ip: '+q(d.ip));
+  if(d.os) L.push('    os: '+q(d.os));
+  if(d.host&&ids[d.host]) L.push('    host: '+q(ids[d.host]));
+  var sv=svcNames(d); if(sv.length) L.push('    services: '+ql(sv));
+  if(d.type==='disk'){ if(d.attach&&ids[d.attach]) L.push('    attached_to: '+q(ids[d.attach])); if(d.size) L.push('    size: '+q(d.size)); if(d.conn) L.push('    connection: '+q(d.conn)); if(d.role) L.push('    holds: '+q(d.role)); }
+  if(d.group) L.push('    group: '+q(d.group));
+  if(d.details) L.push('    details: '+q(d.details));
+  var cs=st.links.filter(function(l){return l.from===d.uid&&l.via!=='tunnel'&&ids[l.to];});
+  if(cs.length){L.push('    connects_to:');cs.forEach(function(l){L.push('      - {to: '+q(ids[l.to])+', via: '+q(l.via)+(l.speed?', speed: '+q(l.speed):'')+(l.label?', label: '+q(l.label):'')+'}');});}
+ });
+ var tn=st.links.filter(function(l){return l.via==='tunnel'&&ids[l.from]&&ids[l.to];});
+ if(tn.length){L.push('tunnels:');tn.forEach(function(l,i){L.push('  - id: '+q('tunnel-'+(i+1)),'    kind: '+q(l.kind||'other'),'    from: '+q(ids[l.from]),'    to: '+q(ids[l.to]));if(l.label)L.push('    label: '+q(l.label));});}
+ var shs=(st.shares||[]).filter(function(h){return ids[h.host];});
+ if(shs.length){L.push('shares:');shs.forEach(function(h){L.push('  - {name: '+q(h.name)+', protocol: '+q(h.proto)+', served_by: '+q(ids[h.host])+(h.source&&ids[h.source]?', stored_on: '+q(ids[h.source]):'')+(h.path?', path: '+q(h.path):'')+', mounted_by: '+ql((h.mounts||[]).filter(function(u){return ids[u];}).map(function(u){return ids[u];}))+'}');});}
+ return L.join('\n');
+}
+
+function prompt(st){
+ var cl=checklist(st).map(function(c){return '- '+c;}).join('\n');
+ var kinds={}, hasGroup=st.devices.some(function(d){return d.group;}), hasVm=st.devices.some(function(d){return d.type==='vm';});
+ st.devices.forEach(function(d){kinds[d.type]=1;});
+ var lay=['Put the router (if there is one) in the centre.'];
+ if(kinds.internet) lay.push('Put the internet on the far right, outside every group box.');
+ if(kinds.disk) lay.push('Draw each USB/external disk as a small drive in a neat column beside the device it is attached to, clear of the host, its label and the other disks, each joined to the edge of the host by its own short straight line.');
+ if(kinds.server||kinds.pi||kinds.nas) lay.push('Put servers, Raspberry Pis and NAS boxes on the left.');
+ if(hasVm) lay.push('Draw each virtual machine touching the top edge of its host box, so it clearly sits on it, not floating elsewhere.');
+ if(hasGroup) lay.push('Draw devices that share a group name together as one cluster, labelled with the group name.');
+ lay.push('Keep every label clear of lines and other devices, and make sure no two devices overlap. Route lines around group boxes and device boxes, never through them, and avoid lines crossing each other where you can. Put every label directly on or beside its own line, never floating away from it, and never on top of another label or device.');
+lay.push('Size every box so all of its text sits inside it, with nothing running over the edge.');
+ lay.push('Use text no smaller than 12px. The legend must have a visible sample for every line style you used, including network shares, and each sample must actually show.');
+ lay.push('Make the canvas tall and wide enough that the legend, every label and every line end sit fully inside it, with nothing cut off at the edges.');
+ lay.push('Leave at least 40px between devices so nothing touches or overlaps (except a VM on its host and disks beside their host), and give the picture enough room for that.');
+ if(st.devices.some(function(d){return d.type==='vm';})||hasGroup) lay.push('Only draw a device inside a group box if it has that group name.');
+ var sp=Object.keys(SPEEDS).filter(function(k){return st.links.some(function(l){return l.speed===k;});});
+ if(sp.length) lay.push('Show the speed of a wired link by line width: '+sp.map(function(k){return k+' = '+SPEEDS[k]+'px';}).join(', ')+'. Draw a wired link with no speed given at 3px. Do not write the speed on the line.');
+ var legend=[sp.length?'Wired: solid line, with one sample for each speed used ('+sp.join(', ')+')':'Wired: solid line','WiFi: a WiFi symbol beside the device, no line','Disk attached by USB: a short solid line to its host device','Network share: dashed line from the serving device to each device that mounts it, with its label','Default gateway: dashed arrow, arrowhead on the gateway device','Encrypted tunnel: a thick tube with a padlock, and its name written beside the padlock'];
+ return '### TASK\nWrite a network diagram as vector SVG code, built from the devices and connections in the data below. Do not generate a raster image and do not use an image generator. If you cannot write code, say so instead of producing a picture.\n\n'+
+ '### RULES\n- Draw exactly the devices and connections listed. Do not add, remove, rename or reroute anything.\n- A connection runs between the two devices named in it. Check each one against the data.\n- Spell every label exactly as given.\n- Every SVG filter you define must have filterUnits="userSpaceOnUse" and an explicit x, y, width and height that cover the whole canvas. Otherwise a glow filter makes perfectly horizontal or vertical lines vanish, including the legend samples.\n- End every line and arrow at the edge of a device box, not inside it, and draw so that no box ever covers a line end or an arrowhead.\n- Every connection in the checklist must be visible in the picture. Count them before you answer.\n- If something is missing or unclear, ask me instead of guessing.\n\n'+
+ '### STYLE\n'+STYLES[st.settings.style||'neon']+' Include a small legend: '+legend.join('; ')+'.\nTitle: '+(st.settings.title||'My Homelab')+(st.settings.subnet?' ('+st.settings.subnet+')':'')+'\n\n'+
+ '### LAYOUT\n'+lay.map(function(l){return '- '+l;}).join('\n')+'\n\n'+
+ '### DATA (YAML)\n'+toYaml(st)+'\n\n'+
+ '### WIRING CHECKLIST (the finished diagram must match every line)\n'+cl+'\n\n'+
+ '### OUTPUT\nGive the SVG in one code block. After it, list every connection you drew, one per line, as: from -> to (how), so I can check them against the checklist.\n\n'+
+ '### CHANGES\nIf I ask for changes later, alter only what I name and leave everything else exactly as it is.';
+}
+
+/* A copy of the network with identifying details swapped out. Returns {st, key}. */
+var PLAIN={router:'Router',switch:'Switch',extender:'WiFi extender',firewall:'Firewall',server:'Server',pi:'Raspberry Pi',nas:'NAS',vm:'VM',desktop:'Desktop PC',laptop:'Laptop',phone:'Phone',tablet:'Tablet',tv:'Smart TV',streamer:'Streaming box',console:'Games console',printer:'Printer',ups:'UPS',disk:'Disk','vpn-exit':'VPN exit',internet:'Internet'};
+function redact(st){
+ var o=JSON.parse(JSON.stringify(st)),key=[],total={},seen={},nets={},ips={},groups={},nNets=0,nGroups=0;
+ o.settings.title='My Homelab';o.settings.subnet='';
+ o.devices.forEach(function(d){total[d.type]=(total[d.type]||0)+1;});
+ function fakeIp(ip){
+  if(!ip||ip==='dhcp') return ip;
+  if(!ips['$'+ip]){
+   var m=/^(\d+\.\d+\.\d+)\.\d+$/.exec(ip),k='$'+(m?m[1]:'other');
+   if(!nets[k]) nets[k]={i:nNets++,n:0};
+   ips['$'+ip]='10.0.'+nets[k].i+'.'+(++nets[k].n);
+  }
+  return ips['$'+ip];
+ }
+ o.devices.forEach(function(d){
+  var real=d.name,rip=d.ip;
+  seen[d.type]=(seen[d.type]||0)+1;
+  d.name=PLAIN[d.type]+(total[d.type]>1?' '+seen[d.type]:'');
+  d.ip=fakeIp(d.ip);
+  if(d.group){var g='$'+d.group;if(!groups[g])groups[g]='Group '+(++nGroups);d.group=groups[g];}
+  d.details='';d.role='';d.dhcprange='';
+  key.push(d.name+' = '+real+(rip&&rip!=='dhcp'?' ('+d.ip+' = '+rip+')':''));
+ });
+ Object.keys(groups).forEach(function(g){key.push(groups[g]+' = '+g.slice(1));});
+ o.links.forEach(function(l){l.label='';});
+ (o.shares||[]).forEach(function(h,i){key.push('Share '+(i+1)+' = '+h.name);h.name='Share '+(i+1);h.path='';});
+ return {st:o,key:key};
+}
+
+/* Turn whatever was in a loaded file into a well-formed state, or return null. */
+function clean(x){
+ function has(o,k){return Object.prototype.hasOwnProperty.call(o,k);}
+ function str(v){return typeof v==='string'||typeof v==='number'?String(v):'';}
+ function arr(v){return Array.isArray(v)?v.filter(function(i){return i&&typeof i==='object';}):[];}
+ function pick(v,ok){return ok.indexOf(v)>-1?v:ok[0];}
+ if(!x||typeof x!=='object'||!Array.isArray(x.devices)) return null;
+ var s=x.settings&&typeof x.settings==='object'?x.settings:{},ids={},max=0;
+ var o={settings:{title:str(s.title),subnet:str(s.subnet),style:has(STYLES,s.style)?s.style:'neon',hide:s.hide===true},devices:[],links:[],shares:[],next:1};
+ arr(x.devices).forEach(function(d){
+  if(!(Number.isSafeInteger(d.uid)&&d.uid>0)||ids[d.uid]||!has(TYPES,d.type)||!str(d.name)) return;
+  ids[d.uid]=1;max=Math.max(max,d.uid);
+  var n={uid:d.uid,type:d.type};
+  ['name','ip','os','dhcprange','group','svcother','size','role','details'].forEach(function(k){n[k]=str(d[k]);});
+  n.conn=str(d.conn)||'USB 3';n.dhcp=pick(d.dhcp,['','yes','no']);n.dns=pick(d.dns,['','yes','no']);n.host=d.host;n.attach=d.attach;
+  n.services=(Array.isArray(d.services)?d.services:[]).filter(function(k){return SERVICES.some(function(v){return v[0]===k;});});
+  o.devices.push(n);
+ });
+ o.devices.forEach(function(d){if(!ids[d.host])d.host=0;if(!ids[d.attach])d.attach=0;});
+ arr(x.links).forEach(function(l){if(ids[l.from]&&ids[l.to]&&l.from!==l.to&&has(VIAS,l.via))o.links.push({from:l.from,to:l.to,via:l.via,kind:str(l.kind),label:str(l.label),speed:l.via==='lan'&&has(SPEEDS,l.speed)?l.speed:''});});
+ arr(x.shares).forEach(function(h){if(ids[h.host]&&str(h.name))o.shares.push({name:str(h.name),proto:str(h.proto)||'NFS',host:h.host,source:ids[h.source]?h.source:0,path:str(h.path),mounts:(Array.isArray(h.mounts)?h.mounts:[]).filter(function(u){return ids[u];})});});
+ o.next=max+1;
+ return o;
+}
+/*ENDLOGIC*/
+
+/* ---------- UI ---------- */
+var root=document.getElementById('app');
+function $(s){return root.querySelector(s);} function $$(s){return Array.prototype.slice.call(root.querySelectorAll(s));}
+function el(tag,props){var n=document.createElement(tag);for(var k in (props||{})){if(k==='class')n.className=props[k];else if(k.indexOf('on')===0)n.addEventListener(k.slice(2),props[k]);else n.setAttribute(k,props[k]);}for(var i=2;i<arguments.length;i++)n.append(arguments[i]);return n;}
+var KEY='homelab-schematic-v1', st={settings:{title:'My Homelab',subnet:'',style:'neon'},devices:[],links:[],shares:[],next:1}, editing=null;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}}
+function migrate(){
+ if(!st.shares)st.shares=[];
+ st.devices.forEach(function(d){
+  if(d.storage){d.storage.split('\n').forEach(function(l){var p=l.split(',').map(function(x){return x.trim();});if(p[0])st.devices.push({uid:st.next++,name:p[0],type:'disk',attach:d.uid,size:p[1]||'',conn:'USB 3',role:p[2]||''});});delete d.storage;}
+ });
+ st.links=st.links.filter(function(l){return l.via!=='share';});
+}
+function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&s.devices){st=s;migrate();st=clean(st)||st;}}catch(e){}}
+function f(k){return $('[data-f='+k+']');}
+function inList(arr,t){return arr.indexOf(t)>-1;}
+
+function typeOptions(){var s=f('type');Object.keys(TYPES).forEach(function(k){s.append(el('option',{value:k},TYPES[k]));});}
+function svcBoxes(){var box=$('[data-svclist]');SERVICES.forEach(function(s){box.append(el('label',{},el('input',{type:'checkbox',value:s[0]}),s[1]));});}
+function toggleFields(){
+ var t=f('type').value;
+ $$('[data-for]').forEach(function(n){
+  var k=n.getAttribute('data-for'),show=false;
+  if(k==='net')show=!inList(NOIP,t); if(k==='vm')show=t==='vm'; if(k==='os')show=inList(HOSTS,t)||t==='vm';
+  if(k==='svcnet')show=inList(NETSVC,t); if(k==='client')show=inList(CLIENTS,t); if(k==='disk')show=t==='disk';
+  if(n.hasAttribute('data-dhcprange')) show=show&&f('dhcp').value==='yes';
+  n.hidden=!show;
+ });
+ var h=f('host');h.innerHTML='';h.append(el('option',{value:''},'Choose host'));
+ st.devices.filter(function(d){return inList(HOSTS,d.type);}).forEach(function(d){h.append(el('option',{value:d.uid},d.name));});
+ var a=f('attach'),ka=a.value;a.innerHTML='';a.append(el('option',{value:''},'Choose device'));
+ st.devices.filter(function(d){return inList(ATTACH,d.type);}).forEach(function(d){a.append(el('option',{value:d.uid},d.name));});a.value=ka;
+}
+function clearForm(){
+ ['name','ip','os','dhcprange','group','svcother','details','size','role'].forEach(function(k){f(k).value='';});f('attach').value='';f('conn').value='USB 3';
+ f('dhcp').value='';f('dns').value='';f('type').value='router';
+ $$('[data-svclist] input').forEach(function(c){c.checked=false;});
+ editing=null;$('[data-a=save-device]').textContent='Add device';$('[data-a=cancel-edit]').hidden=true;toggleFields();
+}
+function readForm(){
+ var d={name:f('name').value.trim(),type:f('type').value,ip:f('ip').value.trim().replace(/^dhcp$/i,'dhcp'),os:f('os').value.trim(),host:Number(f('host').value)||0,
+  dhcp:f('dhcp').value,dhcprange:f('dhcprange').value.trim(),dns:f('dns').value,group:f('group').value.trim(),svcother:f('svcother').value.trim(),
+  attach:Number(f('attach').value)||0,size:f('size').value.trim(),conn:f('conn').value,role:f('role').value.trim(),details:f('details').value.trim(),services:$$('[data-svclist] input:checked').map(function(c){return c.value;})};
+ if(inList(NOIP,d.type))d.ip='';
+ return d;
+}
+function saveDevice(){
+ var d=readForm(); if(!d.name){f('name').focus();return;}
+ if(editing){var old=dev(st,editing);d.uid=old.uid;st.devices[st.devices.indexOf(old)]=d;}
+ else{d.uid=st.next++;st.devices.push(d);}
+ save();clearForm();renderAll();
+}
+function editDevice(uid){
+ var d=dev(st,uid);editing=uid;
+ f('name').value=d.name;f('type').value=d.type;toggleFields();
+ ['ip','os','dhcprange','group','svcother','details','size','role'].forEach(function(k){f(k).value=d[k]||'';});f('conn').value=d.conn||'USB 3';
+ f('dhcp').value=d.dhcp||'';f('dns').value=d.dns||'';f('host').value=d.host||'';f('attach').value=d.attach||'';toggleFields();
+ $$('[data-svclist] input').forEach(function(c){c.checked=(d.services||[]).indexOf(c.value)>-1;});
+ $('[data-a=save-device]').textContent='Update device';$('[data-a=cancel-edit]').hidden=false;f('name').focus();
+}
+function removeDevice(uid){
+ st.devices=st.devices.filter(function(d){return d.uid!==uid;});
+ st.devices.forEach(function(d){if(d.host===uid)d.host=0;if(d.attach===uid)d.attach=0;});
+ st.shares=(st.shares||[]).filter(function(h){return h.host!==uid;});
+ st.shares.forEach(function(h){if(h.source===uid)h.source=0;h.mounts=(h.mounts||[]).filter(function(u){return u!==uid;});});
+ st.links=st.links.filter(function(l){return l.from!==uid&&l.to!==uid;});
+ if(editing===uid)clearForm();save();renderAll();
+}
+function renderDevices(){
+ var ul=$('[data-list=devices]');ul.innerHTML='';
+ st.devices.forEach(function(d){
+  ul.append(el('li',{},el('span',{},el('strong',{},d.name),' ',el('span',{class:'t'},TYPES[d.type]+(d.ip?' · '+d.ip:'')+(d.type==='disk'&&d.attach&&dev(st,d.attach)?' · on '+dev(st,d.attach).name+(d.size?' · '+d.size:''):''))),
+   el('span',{},el('button',{type:'button',class:'small',onclick:function(){editDevice(d.uid);}},'Edit'),el('button',{type:'button',class:'small',onclick:function(){removeDevice(d.uid);}},'Remove'))));
+ });
+}
+function linkSelects(){
+ ['from','to'].forEach(function(k){var s=$('[data-c='+k+']'),keep=s.value;s.innerHTML='';
+  st.devices.forEach(function(d){s.append(el('option',{value:d.uid},d.name));});if(keep)s.value=keep;});
+}
+function addLink(){
+ var from=Number($('[data-c=from]').value),to=Number($('[data-c=to]').value);
+ if(!from||!to||from===to)return;
+ var via=$('[data-c=via]').value;
+ st.links.push({from:from,to:to,via:via,kind:via==='tunnel'?$('[data-c=kind]').value:'',label:$('[data-c=label]').value.trim(),speed:via==='lan'?$('[data-c=speed]').value:''});
+ $('[data-c=label]').value='';$('[data-c=speed]').value='';save();renderAll();
+}
+function renderLinks(){
+ var ul=$('[data-list=links]');ul.innerHTML='';
+ st.links.forEach(function(l,i){var a=dev(st,l.from),b=dev(st,l.to);if(!a||!b)return;
+  ul.append(el('li',{},el('span',{},el('strong',{},a.name),' → ',el('strong',{},b.name),' ',el('span',{class:'t'},VIAS[l.via]+(l.kind?' ('+l.kind+')':'')+(l.speed?' · '+l.speed:'')+(l.label?' · '+l.label:''))),
+   el('button',{type:'button',class:'small',onclick:function(){st.links.splice(i,1);save();renderAll();}},'Remove')));
+ });
+}
+function shareSelects(){
+ var h=$('[data-sh=host]'),kh=h.value;h.innerHTML='';
+ st.devices.filter(function(d){return inList(SHHOST,d.type);}).forEach(function(d){h.append(el('option',{value:d.uid},d.name));});if(kh&&h.querySelector('option[value="'+kh+'"]'))h.value=kh;else h.selectedIndex=0;
+ var sc=$('[data-sh=source]'),ks=sc.value;sc.innerHTML='';sc.append(el('option',{value:''},'Not a specific disk'));
+ st.devices.filter(function(d){return d.type==='disk';}).forEach(function(d){sc.append(el('option',{value:d.uid},d.name));});sc.value=ks;
+ var m=$('[data-shmount]'),keep=$$('[data-shmount] input:checked').map(function(c){return c.value;});m.innerHTML='';
+ st.devices.filter(function(d){return d.type!=='disk'&&d.type!=='internet'&&d.type!=='vpn-exit';}).forEach(function(d){m.append(el('label',{},el('input',{type:'checkbox',value:String(d.uid)}),d.name));});
+ $$('[data-shmount] input').forEach(function(c){if(keep.indexOf(c.value)>-1)c.checked=true;else c.removeAttribute('checked');});
+}
+function addShare(){
+ var name=$('[data-sh=name]').value.trim(),host=Number($('[data-sh=host]').value);
+ if(!name){$('[data-sh=name]').focus();return;} if(!host)return;
+ st.shares.push({name:name,proto:$('[data-sh=proto]').value,host:host,source:Number($('[data-sh=source]').value)||0,path:$('[data-sh=path]').value.trim(),
+  mounts:$$('[data-shmount] input:checked').map(function(c){return Number(c.value);})});
+ $('[data-sh=name]').value='';$('[data-sh=path]').value='';$$('[data-shmount] input').forEach(function(c){c.checked=false;});save();renderAll();
+}
+function renderShares(){
+ var ul=$('[data-list=shares]');ul.innerHTML='';
+ st.shares.forEach(function(h,i){var H=dev(st,h.host);if(!H)return;var src=h.source&&dev(st,h.source);
+  var m=(h.mounts||[]).map(function(u){return dev(st,u);}).filter(Boolean).map(function(d){return d.name;});
+  ul.append(el('li',{},el('span',{},el('strong',{},h.name),' ',el('span',{class:'t'},h.proto+' · from '+H.name+(src?' ('+src.name+')':'')+' → '+(m.join(', ')||'nobody yet'))),
+   el('button',{type:'button',class:'small',onclick:function(){st.shares.splice(i,1);save();renderAll();}},'Remove')));
+ });
+}
+function renderWarn(){
+ var w=warnings(st),box=$('[data-warn]');box.innerHTML='';
+ if(!w.length){box.hidden=true;return;}
+ box.hidden=false;box.append(el('strong',{},'Heads up'));var ul=el('ul');w.forEach(function(x){ul.append(el('li',{},x));});box.append(ul);
+}
+function renderOutput(){
+ var has=st.devices.length>0,hide=!!st.settings.hide,r=hide?redact(st):{st:st,key:[]};
+ $('[data-out=prompt]').textContent=has?prompt(r.st):'Add devices and connections above to build the prompt.';
+ $('[data-out=checklist]').textContent=checklist(r.st).join('\n');
+ $('[data-out=yaml]').textContent=has?toYaml(r.st):'';
+ $('[data-out=key]').textContent=r.key.join('\n');
+ $('[data-keybox]').hidden=!hide||!has;
+}
+function say(t){$('[data-msg]').textContent=t;}
+function saveFile(){
+ var blob=new Blob([JSON.stringify({app:'homelab-schematic-prompt-builder',version:1,network:st},null,2)],{type:'application/json'});
+ var url=URL.createObjectURL(blob),name=slug(st.settings.title||'homelab')+'.schematic.json',a=el('a',{href:url,download:name});
+ document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},10000);
+ say('Saved as '+name+'. The file holds your real details, even with "Hide my details" ticked.');
+}
+function loadFile(e){
+ var file=e.target.files[0];if(!file)return;
+ file.text().then(function(t){
+  var n=null;try{var j=JSON.parse(t);n=clean(j&&j.network);}catch(err){}
+  if(!n){say('That does not look like a file saved by this tool. Nothing was changed.');return;}
+  if(st.devices.length&&!confirm('Replace the network on screen with the one in this file?'))return;
+  st=n;syncSettings();save();clearForm();renderAll();say('Loaded '+file.name+': '+n.devices.length+' devices.');
+ },function(){say('That file could not be read.');});
+ e.target.value='';
+}
+function renderAll(){renderDevices();linkSelects();toggleFields();shareSelects();renderShares();renderLinks();renderWarn();renderOutput();}
+
+function copy(key,btn){
+ var text=$('[data-out='+key+']').textContent,done=function(){var o=btn.textContent;btn.textContent='Copied';setTimeout(function(){btn.textContent=o;},1400);};
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,fallback);}else fallback();
+ function fallback(){var ta=el('textarea');ta.value=text;document.body.append(ta);ta.select();try{document.execCommand('copy');done();}catch(e){}ta.remove();}
+}
+
+function example(){
+ var n=1,D=function(o){o.uid=n++;return o;};
+ var internet=D({name:'Internet',type:'internet',details:'Fibre broadband'});
+ var router=D({name:'Home router',type:'router',ip:'192.168.50.1',dhcp:'no',dns:'no'});
+ var dns=D({name:'dns-pi',type:'pi',ip:'192.168.50.100',os:'Debian',dhcp:'yes',dhcprange:'192.168.50.100-150',dns:'yes',services:['pihole','qbittorrent','grafana']});
+ var web=D({name:'web-pi',type:'pi',ip:'192.168.50.110',os:'Ubuntu Server',services:['docker','ghost','cloudflared'],details:'Docker, blog'});
+ var server=D({name:'media-server',type:'server',ip:'192.168.50.120',os:'Ubuntu Server',services:['plex']});
+ var DK=function(n,sz,r){return D({name:n,type:'disk',attach:server.uid,size:sz,conn:'USB 3',role:r});};
+ var films=DK('Films','9TB','media'),shows=DK('TV shows','4TB','media'),music=DK('Music','4TB','media'),bk=DK('Backup disk','1TB','backups');
+ var wg=D({name:'vpn-gateway',type:'vm',ip:'192.168.50.130',host:server.uid,os:'Ubuntu Server',services:['wireguard']});
+ var ext=D({name:'Upstairs extender',type:'extender',ip:'192.168.50.131',dhcp:'yes',dhcprange:'192.168.50.200-220',dns:'no'});
+ var streamer=D({name:'Living room streamer',type:'streamer',ip:'dhcp',details:'Goes out via the VPN'});
+ var vpn=D({name:'VPN provider',type:'vpn-exit',details:'Overseas exit'});
+ var tablet=D({name:'Tablet',type:'tablet',group:'Main WiFi'}), phone1=D({name:'Phone 1',type:'phone',group:'Main WiFi'}), phone2=D({name:'Phone 2',type:'phone',group:'Main WiFi'});
+ var devices=[internet,router,dns,web,server,films,shows,music,bk,wg,ext,streamer,vpn,tablet,phone1,phone2];
+ var L=function(a,b,via,label,kind){return {from:a.uid,to:b.uid,via:via,label:label||'',kind:kind||''};};
+ st={settings:{title:'Example Homelab',subnet:'192.168.50.0/24',style:'neon'},devices:devices,next:n,shares:[{name:'Media',proto:'NFS',host:server.uid,source:shows.uid,path:'',mounts:[dns.uid]},{name:'Media 2',proto:'NFS',host:server.uid,source:music.uid,path:'',mounts:[dns.uid]}],links:[
+  L(router,internet,'lan'),L(dns,router,'lan'),L(web,router,'lan'),L(server,router,'lan'),
+  L(ext,wg,'gateway'),L(streamer,ext,'wifi'),
+  L(tablet,router,'wifi'),L(phone1,router,'wifi'),L(phone2,router,'wifi'),
+  L(web,internet,'tunnel','Cloudflare Tunnel','cloudflare'),L(wg,vpn,'tunnel','WireGuard VPN','wireguard')]};
+ syncSettings();save();clearForm();renderAll();
+}
+function syncSettings(){['title','subnet','style'].forEach(function(k){$('[data-s='+k+']').value=st.settings[k]||'';});$('[data-hide]').checked=!!st.settings.hide;}
+
+/* Tie each label to the field beside it, for screen readers and bigger tap targets */
+$$('.grid label').forEach(function(l,i){var n=l.nextElementSibling;if(n&&/^(INPUT|SELECT)$/.test(n.tagName)){n.id='f'+i;l.htmlFor=n.id;}});
+typeOptions();svcBoxes();load();syncSettings();clearForm();renderAll();
+f('type').addEventListener('change',toggleFields);f('dhcp').addEventListener('change',toggleFields);
+$('[data-c=via]').addEventListener('change',function(){$('[data-tunnelkind]').hidden=this.value!=='tunnel';$('[data-speed]').hidden=this.value!=='lan';});
+$$('[data-s]').forEach(function(n){n.addEventListener('input',function(){st.settings[n.getAttribute('data-s')]=n.value;save();renderOutput();});});
+$$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy(b.getAttribute('data-copy'),b);});});
+$('[data-hide]').addEventListener('change',function(){st.settings.hide=this.checked;save();renderOutput();});
+$('[data-a=save-file]').addEventListener('click',saveFile);
+$('[data-a=load-file]').addEventListener('click',function(){$('[data-file]').click();});
+$('[data-file]').addEventListener('change',loadFile);
+root.querySelector('[data-a=save-device]').addEventListener('click',saveDevice);
+root.querySelector('[data-a=cancel-edit]').addEventListener('click',clearForm);
+root.querySelector('[data-a=add-share]').addEventListener('click',addShare);
+root.querySelector('[data-a=add-link]').addEventListener('click',addLink);
+root.querySelector('[data-a=example]').addEventListener('click',example);
+root.querySelector('[data-a=clear]').addEventListener('click',function(){if(!st.devices.length||confirm('Clear everything?')){st={settings:{title:'My Homelab',subnet:'',style:'neon'},devices:[],links:[],shares:[],next:1};syncSettings();save();clearForm();renderAll();}});
+f('name').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();saveDevice();}});
+})();
+</script>
+</div>
+</body>
+</html>
