@@ -8,7 +8,7 @@ There's a [version to try on my blog](https://selfhostedhome.co.uk/schematic-pro
 
 ![Example diagram made from the built-in example network](example.png)
 
-*Drawn by Gemini from the built-in example, using the "Neon dark, detailed devices" style and two follow-up messages. Results vary a lot between AIs, so check yours against the wiring list.*
+*Drawn by Claude from the built-in example, using the "Neon dark, detailed devices" style. This was its first attempt. Results vary a lot between AIs and from run to run, so check yours against the wiring checklist.*
 
 ## What it does
 
