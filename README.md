@@ -6,6 +6,10 @@ It asks for the connections, not just the devices, because that's where AI diagr
 
 There's a [version to try on my blog](https://selfhostedhome.co.uk/schematic-prompt-builder/). This one is for running yourself, and has a few extras.
 
+![Example diagram made from the built-in example network](example.png)
+
+*Drawn by Gemini from the built-in example, using the "Neon dark, detailed devices" style and two follow-up messages. Results vary a lot between AIs, so check yours against the wiring list.*
+
 ## What it does
 
 - Builds a prompt, a wiring checklist and a YAML description of your network

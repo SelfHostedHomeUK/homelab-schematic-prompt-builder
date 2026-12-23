@@ -76,7 +76,8 @@ footer{color:var(--mut);font-size:15px;margin-top:24px}
     <div><label>Subnet (optional)</label><input type="text" data-s="subnet" placeholder="192.168.1.0/24"></div>
     <div><label>Style</label>
       <select data-s="style">
-        <option value="neon">Neon dark, isometric</option>
+        <option value="detailed">Neon dark, detailed devices</option>
+        <option value="neon">Neon dark, simple blocks</option>
         <option value="flat">Flat dark</option>
         <option value="light">Light, flat</option>
         <option value="mono">Black and white line art</option>
@@ -195,6 +196,7 @@ var VIAS={lan:'wired',wifi:'WiFi',gateway:'default gateway',tunnel:'encrypted tu
 var SPEEDS={'100 Mb/s':2,'1 Gb/s':4,'2.5 Gb/s':6,'5 Gb/s':8,'10 Gb/s':10,'25 Gb/s or more':12}; /* line width in px */
 var STYLES={
  neon:'Dark navy background (#05080f) with a faint grid. Devices drawn as simple isometric 3D blocks. Glowing cyan (#38bdf8) lines for normal links, glowing orange (#fb923c) tubes with a padlock for encrypted tunnels, soft glow filters, bold sans-serif labels with a dark outline so they stay readable over lines.',
+ detailed:'Dark navy background (#05080f) with a faint grid. Draw each device as a recognisable isometric 3D line drawing of what it is, not a plain box: a router or WiFi extender as a flat box with aerials, a Raspberry Pi as a small circuit board with chips and a row of pins, a server as a case with drive slots and status lights, a virtual machine or VPN provider as a small cube, a disk as a small flat drive, phones and tablets as upright slabs, a streaming box as a slim bar, the internet as a cloud. Dark navy fills with thin glowing cyan (#38bdf8) outlines, orange (#fb923c) outlines for VPN devices. Draw devices of the same type the same way. Do not use company logos. Glowing cyan lines for normal links, glowing orange tubes with a padlock for encrypted tunnels. Put the name in bold, with the IP address and details under it, outside the drawing, in text with a dark outline so it stays readable. Show services as small rounded tags under the details.',
  flat:'Dark background (#0b0f19). Flat rounded-rectangle device cards with a simple icon, cyan lines for normal links, orange for encrypted tunnels, crisp high-contrast labels.',
  light:'White background. Flat device cards with simple icons, dark blue lines for normal links, orange for encrypted tunnels, clear dark labels.',
  mono:'Black and white line drawing on a white background, suitable for printing. Dashed lines where noted, no colour, clear labels.'};
@@ -289,9 +291,14 @@ function prompt(st){
  if(kinds.disk) lay.push('Draw each USB/external disk as a small drive in a neat column beside the device it is attached to, clear of the host, its label and the other disks, each joined to the edge of the host by its own short straight line.');
  if(kinds.server||kinds.pi||kinds.nas) lay.push('Put servers, Raspberry Pis and NAS boxes on the left.');
  if(hasVm) lay.push('Draw each virtual machine touching the top edge of its host box, so it clearly sits on it, not floating elsewhere.');
+ if(st.settings.style==='detailed'){
+  if((st.shares||[]).length) lay.push('Put each device that mounts a network share directly above, below or beside the device that serves it, with no other device in between, so the dashed line is short and passes nothing.');
+  if(kinds.disk) lay.push('Keep the column of disks about as tall as the host drawing, so every short line reaches it.');
+  lay.push('Plan the positions of all devices first, so that lines cross as little as possible, then draw.');
+ }
  if(hasGroup) lay.push('Draw devices that share a group name together as one cluster, labelled with the group name.');
  lay.push('Keep every label clear of lines and other devices, and make sure no two devices overlap. Route lines around group boxes and device boxes, never through them, and avoid lines crossing each other where you can. Put every label directly on or beside its own line, never floating away from it, and never on top of another label or device.');
-lay.push('Size every box so all of its text sits inside it, with nothing running over the edge.');
+lay.push(st.settings.style==='detailed'?'Keep all the text for a device together in one clear space directly under its drawing, or beside it where a line needs the space underneath. No line may pass through that text.':'Size every box so all of its text sits inside it, with nothing running over the edge.');
  lay.push('Use text no smaller than 12px. The legend must have a visible sample for every line style you used, including network shares, and each sample must actually show.');
  lay.push('Make the canvas tall and wide enough that the legend, every label and every line end sit fully inside it, with nothing cut off at the edges.');
  lay.push('Leave at least 40px between devices so nothing touches or overlaps (except a VM on its host and disks beside their host), and give the picture enough room for that.');
@@ -300,7 +307,7 @@ lay.push('Size every box so all of its text sits inside it, with nothing running
  if(sp.length) lay.push('Show the speed of a wired link by line width: '+sp.map(function(k){return k+' = '+SPEEDS[k]+'px';}).join(', ')+'. Draw a wired link with no speed given at 3px. Do not write the speed on the line.');
  var legend=[sp.length?'Wired: solid line, with one sample for each speed used ('+sp.join(', ')+')':'Wired: solid line','WiFi: a WiFi symbol beside the device, no line','Disk attached by USB: a short solid line to its host device','Network share: dashed line from the serving device to each device that mounts it, with its label','Default gateway: dashed arrow, arrowhead on the gateway device','Encrypted tunnel: a thick tube with a padlock, and its name written beside the padlock'];
  return '### TASK\nWrite a network diagram as vector SVG code, built from the devices and connections in the data below. Do not generate a raster image and do not use an image generator. If you cannot write code, say so instead of producing a picture.\n\n'+
- '### RULES\n- Draw exactly the devices and connections listed. Do not add, remove, rename or reroute anything.\n- A connection runs between the two devices named in it. Check each one against the data.\n- Spell every label exactly as given.\n- Every SVG filter you define must have filterUnits="userSpaceOnUse" and an explicit x, y, width and height that cover the whole canvas. Otherwise a glow filter makes perfectly horizontal or vertical lines vanish, including the legend samples.\n- End every line and arrow at the edge of a device box, not inside it, and draw so that no box ever covers a line end or an arrowhead.\n- Every connection in the checklist must be visible in the picture. Count them before you answer.\n- If something is missing or unclear, ask me instead of guessing.\n\n'+
+ '### RULES\n- Draw exactly the devices and connections listed. Do not add, remove, rename or reroute anything.\n- A connection runs between the two devices named in it. Check each one against the data.\n- Spell every label exactly as given.\n- Every SVG filter you define must have filterUnits="userSpaceOnUse" and an explicit x, y, width and height that cover the whole canvas. Otherwise a glow filter makes perfectly horizontal or vertical lines vanish, including the legend samples.\n'+(st.settings.style==='detailed'?'- Both ends of every line must touch the drawn outline of the device itself. Do not stop short at an invisible box around the device and its text, and do not start or end a line on text or on a service tag.\n- Before you answer, check the coordinates of both ends of every line against the outline of each device, and check that no line passes through any text. Fix any that fail.\n':'- End every line and arrow at the edge of a device box, not inside it, and draw so that no box ever covers a line end or an arrowhead.\n')+'- Every connection in the checklist must be visible in the picture. Count them before you answer.\n- If something is missing or unclear, ask me instead of guessing.\n\n'+
  '### STYLE\n'+STYLES[st.settings.style||'neon']+' Include a small legend: '+legend.join('; ')+'.\nTitle: '+(st.settings.title||'My Homelab')+(st.settings.subnet?' ('+st.settings.subnet+')':'')+'\n\n'+
  '### LAYOUT\n'+lay.map(function(l){return '- '+l;}).join('\n')+'\n\n'+
  '### DATA (YAML)\n'+toYaml(st)+'\n\n'+
@@ -347,7 +354,7 @@ function clean(x){
  function pick(v,ok){return ok.indexOf(v)>-1?v:ok[0];}
  if(!x||typeof x!=='object'||!Array.isArray(x.devices)) return null;
  var s=x.settings&&typeof x.settings==='object'?x.settings:{},ids={},max=0;
- var o={settings:{title:str(s.title),subnet:str(s.subnet),style:has(STYLES,s.style)?s.style:'neon',hide:s.hide===true},devices:[],links:[],shares:[],next:1};
+ var o={settings:{title:str(s.title),subnet:str(s.subnet),style:has(STYLES,s.style)?s.style:'detailed',hide:s.hide===true},devices:[],links:[],shares:[],next:1};
  arr(x.devices).forEach(function(d){
   if(!(Number.isSafeInteger(d.uid)&&d.uid>0)||ids[d.uid]||!has(TYPES,d.type)||!str(d.name)) return;
   ids[d.uid]=1;max=Math.max(max,d.uid);
@@ -369,7 +376,7 @@ function clean(x){
 var root=document.getElementById('app');
 function $(s){return root.querySelector(s);} function $$(s){return Array.prototype.slice.call(root.querySelectorAll(s));}
 function el(tag,props){var n=document.createElement(tag);for(var k in (props||{})){if(k==='class')n.className=props[k];else if(k.indexOf('on')===0)n.addEventListener(k.slice(2),props[k]);else n.setAttribute(k,props[k]);}for(var i=2;i<arguments.length;i++)n.append(arguments[i]);return n;}
-var KEY='homelab-schematic-v1', st={settings:{title:'My Homelab',subnet:'',style:'neon'},devices:[],links:[],shares:[],next:1}, editing=null;
+var KEY='homelab-schematic-v1', st={settings:{title:'My Homelab',subnet:'',style:'detailed'},devices:[],links:[],shares:[],next:1}, editing=null;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}}
 function migrate(){
  if(!st.shares)st.shares=[];
@@ -536,7 +543,7 @@ function example(){
  var tablet=D({name:'Tablet',type:'tablet',group:'Main WiFi'}), phone1=D({name:'Phone 1',type:'phone',group:'Main WiFi'}), phone2=D({name:'Phone 2',type:'phone',group:'Main WiFi'});
  var devices=[internet,router,dns,web,server,films,shows,music,bk,wg,ext,streamer,vpn,tablet,phone1,phone2];
  var L=function(a,b,via,label,kind){return {from:a.uid,to:b.uid,via:via,label:label||'',kind:kind||''};};
- st={settings:{title:'Example Homelab',subnet:'192.168.50.0/24',style:'neon'},devices:devices,next:n,shares:[{name:'Media',proto:'NFS',host:server.uid,source:shows.uid,path:'',mounts:[dns.uid]},{name:'Media 2',proto:'NFS',host:server.uid,source:music.uid,path:'',mounts:[dns.uid]}],links:[
+ st={settings:{title:'Example Homelab',subnet:'192.168.50.0/24',style:'detailed'},devices:devices,next:n,shares:[{name:'Media',proto:'NFS',host:server.uid,source:shows.uid,path:'',mounts:[dns.uid]},{name:'Media 2',proto:'NFS',host:server.uid,source:music.uid,path:'',mounts:[dns.uid]}],links:[
   L(router,internet,'lan'),L(dns,router,'lan'),L(web,router,'lan'),L(server,router,'lan'),
   L(ext,wg,'gateway'),L(streamer,ext,'wifi'),
   L(tablet,router,'wifi'),L(phone1,router,'wifi'),L(phone2,router,'wifi'),
@@ -561,7 +568,7 @@ root.querySelector('[data-a=cancel-edit]').addEventListener('click',clearForm);
 root.querySelector('[data-a=add-share]').addEventListener('click',addShare);
 root.querySelector('[data-a=add-link]').addEventListener('click',addLink);
 root.querySelector('[data-a=example]').addEventListener('click',example);
-root.querySelector('[data-a=clear]').addEventListener('click',function(){if(!st.devices.length||confirm('Clear everything?')){st={settings:{title:'My Homelab',subnet:'',style:'neon'},devices:[],links:[],shares:[],next:1};syncSettings();save();clearForm();renderAll();}});
+root.querySelector('[data-a=clear]').addEventListener('click',function(){if(!st.devices.length||confirm('Clear everything?')){st={settings:{title:'My Homelab',subnet:'',style:'detailed'},devices:[],links:[],shares:[],next:1};syncSettings();save();clearForm();renderAll();}});
 f('name').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();saveDevice();}});
 })();
 </script>
