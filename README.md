@@ -6,10 +6,6 @@ It asks for the connections, not just the devices, because that's where AI diagr
 
 There's a [version to try on my blog](https://selfhostedhome.co.uk/schematic-prompt-builder/). This one is for running yourself, and has a few extras.
 
-![Example diagram made from the built-in example network](example.png)
-
-*Drawn by Claude from the built-in example, using the "Neon dark, detailed devices" style. This was its first attempt. Results vary a lot between AIs and from run to run, so check yours against the wiring checklist.*
-
 ## What it does
 
 - Builds a prompt, a wiring checklist and a YAML description of your network
@@ -28,7 +24,7 @@ The wiring comes from your data. The layout is up to the AI, and varies with you
 **With Docker:**
 
 ```bash
-git clone https://github.com/SelfHostedHomeUK/homelab-schematic-prompt-builder.git
+git clone https://github.com/YOUR-USERNAME/homelab-schematic-prompt-builder.git
 cd homelab-schematic-prompt-builder
 docker compose up -d --build
 ```
